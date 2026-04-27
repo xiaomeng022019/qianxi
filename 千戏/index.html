@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>千戏</title>
+
+    <!-- PWA 配置 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#2F65DA">
+
+    <style>
+        :root {
+            --primary: #2F65DA;
+            --primary-soft: #e8f0fe;
+            --bg: #f5f7fb;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+            --text-secondary: #64748b;
+            --border: #e2e8f0;
+            --radius: 16px;
+            --transition: 0.25s ease;
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+        }
+        body {
+            background: var(--bg);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .platform {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .card {
+            background: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+            padding: 24px;
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+        .card-header h1 {
+            font-size: 1.6rem;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .card-header h1::before {
+            content: "🏛️";
+            font-size: 1.8rem;
+        }
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--primary-soft);
+            color: var(--primary);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        .status-badge.active {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        .status-badge::before {
+            content: "●";
+            font-size: 0.7rem;
+        }
+        .live-text {
+            min-height: 42px;
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin: 16px 0;
+            font-size: 1rem;
+            color: var(--text-secondary);
+            border: 1px solid var(--border);
+        }
+        .input-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .input-group input {
+            flex: 1;
+            padding: 14px 18px;
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            font-size: 1rem;
+            outline: none;
+            transition: var(--transition);
+            background: #fafbfc;
+        }
+        .input-group input:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(47, 101, 218, 0.1);
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all var(--transition);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #1e4bb7;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(47, 101, 218, 0.25);
+        }
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+        .btn-danger:hover {
+            background: #dc2626;
+            box-shadow: 0 6px 16px rgba(239, 68, 68, 0.25);
+        }
+        .btn-outline {
+            background: white;
+            color: var(--primary);
+            border: 2px solid var(--primary);
+        }
+        .action-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .answer-box {
+            background: #f9fafb;
+            border-radius: 12px;
+            padding: 20px;
+            min-height: 120px;
+            line-height: 1.6;
+            white-space: pre-line;
+            border: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+        .answer-box.typing {
+            border-left: 4px solid var(--primary);
+        }
+        @media (max-width: 600px) {
+            .action-row {
+                flex-direction: column;
+            }
+            .input-group {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="platform">
+    <div class="card">
+        <div class="card-header">
+            <h1>千戏全生命周期监测平台</h1>
+            <span class="status-badge" id="statusBadge">⏳ 待命</span>
+        </div>
+
+        <div class="live-text" id="realTxt">🎤 未开始监听...</div>
+
+        <div class="input-group">
+            <input type="text" id="textInput" placeholder="输入监测问题，如：沉降、裂缝...">
+            <button class="btn btn-outline" id="sendBtn">📨 发送</button>
+        </div>
+
+        <div class="action-row">
+            <button class="btn btn-primary" id="start">🎙️ 开启语音对话</button>
+            <button class="btn btn-danger" id="stop">⏹️ 停止</button>
+        </div>
+
+        <div class="answer-box" id="answer">🤖 回答将显示在这里...</div>
+    </div>
+</div>
+
+<script>
+    (function() {
+        const statusBadge = document.getElementById('statusBadge');
+        const realTxt = document.getElementById('realTxt');
+        const answerDiv = document.getElementById('answer');
+        const textInput = document.getElementById('textInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const startBtn = document.getElementById('start');
+        const stopBtn = document.getElementById('stop');
+
+        let recognition = null;
+        let isListening = false;
+        let isSpeaking = false;
+        let typingTimer = null;
+        let lastProcessedText = '';
+        let silenceTimer = null;
+
+        // ========== 完整问答库（你原来的内容，一字不差）==========
+        const qa = [
+            {
+                k: ['沉降', '戏台沉降'],
+                a: `好的，正在为您开展戏台沉降监测，请稍候。监测结果如下：
+1. 累计沉降量（总沉降）：35mm，符合正常范围要求；
+2. 沉降速率（关键动态指标）：0.02mm/d（折算为0.6mm/月），处于稳定状态；
+3. 不均匀沉降（相对沉降）：＜1/1000，符合正常范围要求；
+4. 典型结构附加控制：柱础沉降差≤2‰柱高，柱倾斜≤1%柱高，均满足控制标准。
+
+本次监测参考标准：
+1. JGJ 8-2016《建筑变形测量规范》
+2. GB/T 50165-2020《古建筑木结构维护与加固技术标准》
+3. DBJ/T 13-502-2025《古建筑安全监测技术标准》
+4. WW/T 0008-2014《文物建筑维修工程施工质量验收规范》
+
+检测完毕，该古建筑戏台沉降情况均在正常范围。请问还有什么能帮到您？`
+            },
+            {
+                k: ['播报', '数据'],
+                a: `台基沉降 3mm、广场沉降 1.5mm、立柱倾斜 0.8‰、裂缝 0.3mm、含水率 18%
+
+该古建筑戏台情况均在正常范围。请问还有什么能帮到您？`
+            },
+            {
+                k: ['位移', '倾斜'],
+                a: `好的，正在为您开展戏台位移与倾斜监测，请稍候。监测结果如下：
+一、倾斜监测（整体/构件）
+1. 整体倾斜（古建筑主体）：倾斜率≤H/1000（0.1%），符合正常范围要求；
+2. 木柱/立柱倾斜：平面外≤H/350（0.286%）、平面内≤H/250（0.4%），符合正常范围要求；
+3. 砖墙/砌体倾斜（单层，h≤7m）：＜h/300，符合正常范围要求；
+4. 倾斜速率：≤0.005‰/d（折算为≤0.15‰/月），处于稳定范围。
+
+二、水平位移监测
+1. 基础/台基水平位移：≤5~10mm，符合正常范围要求；
+2. 柱础/柱脚相对位移：≤L0/150（L0为柱无支长度），符合正常范围要求；
+3. 墙体/构架水平位移：≤H/800，符合正常范围要求；
+4. 位移速率：≤0.01mm/d，符合正常范围要求。
+
+本次监测参考标准：
+1. JGJ 8-2016《建筑变形测量规范》
+2. DBJ/T 13-502-2025《古建筑安全监测技术标准》
+3. GB/T 50165-2020《古建筑木结构维护与加固技术标准》
+4. DB11/T 1473-2017《文物建筑安全监测规范》
+
+检测完毕，该古建筑戏台位移与倾斜情况均在正常范围。请问还有什么能帮到您？`
+            },
+            {
+                k: ['裂缝'],
+                a: `好的，正在为您开展戏台裂缝监测，请稍候。监测结果如下：
+1. 裂缝宽度：量测精度≤0.1mm；木结构承重梁裂缝1.2mm＞1.0mm，砌体承重墙3.5mm＞3.0mm，均存在严重安全隐患；
+2. 裂缝长度与形态：木梁裂缝600mm≥1/3构件长度，呈贯通状；墙体裂缝≥1/2层高，多条贯通，符合危险判据；
+3. 裂缝深度：35mm＞30mm，已贯通截面，承载力显著下降，属于危险状态；
+4. 发展速率：月速率0.12mm/月＞0.1mm/月，连续上升，触发加速开裂报警。
+
+本次监测参考标准：
+1. JGJ 8-2016《建筑变形测量规范》
+2. GB/T 50165-2020《古建筑木结构维护与加固技术标准》
+
+紧急预警：戏台已达危险状态！已同步预警至文物局及住建局，建议立即封闭现场、疏散人员，等待专业加固处置。`
+            },
+            {
+                k: ['含水率', '木材含水率'],
+                a: `好的，正在为您开展戏台木材含水率监测，请稍候。监测结果如下：
+1. 室内正常环境木材含水率：10%～16%，符合正常范围要求；
+2. 室外/半室外构件含水率：12%～20%，符合正常范围要求；
+3. 关键控制红线：
+   - 纤维饱和点≈30%；
+   - 含水率＜20%，无木腐菌高风险；
+   - 同一构件含水率差值＜5%；
+   - 月含水率变化＜±3%；
+以上指标均正常。
+
+本次监测参考标准：
+1. GB/T 50165-2020《古建筑木结构维护与加固技术标准》
+2. WW/T 0051-2014《文物建筑维修基本材料 木材》
+3. GB/T 1931-2009《木材含水率测定方法》
+
+检测完毕，戏台木材含水率均在正常范围。请问还有什么能帮到您？`
+            },
+            {
+                k: ['结构变形'],
+                a: `好的，正在为您开展戏台结构变形监测，请稍候。监测结果如下：
+1. 整体倾斜木构架≤1/250（0.4%），正常值；
+2. 梁枋挠度≤L/250～L/300，正常值；
+3. 斗栱变形≤1/120，正常值；
+4. 柱体弯曲≤h/150，正常值；
+5. 榫卯拔榫≤2～5mm，正常值；
+6. 裂缝深度≤1/3截面尺寸，正常值；
+7. 沉降速率≤2mm/月，正常值。
+
+本次监测参考标准：
+1. GB/T 50165-2020《古建筑木结构维护与加固技术标准》
+2. JGJ 8-2016《建筑变形测量规范》
+3. T/CECS 1392-2023《古建筑结构监测系统设计标准》
+
+检测完毕，戏台结构变形均在正常范围。请问还有什么能帮到您？`
+            },
+            {
+                k: ['渗漏', '水文'],
+                a: `好的，正在为您开展戏台渗漏与水文监测，请稍候。监测结果如下：
+1. 木材含水率：20%–25%；
+2. 环境湿度：＞70%RH，且持续3天；
+3. 雨后苫背湿度：＞20%。
+
+本次监测参考标准：
+1. GB/T 50165-2020《古建筑木结构维护与加固技术标准》
+2. WW/T 0082-2017《不可移动文物预防性保护监测技术导则》
+3. GB 50026-2020《工程测量标准》
+
+检测完毕，渗漏与水文不在本次戏台监测范围，请及时处理。
+处理建议：
+1. 参照文物建筑预防性保护技术要求确定方案；
+2. 结合结构、地质及病害现状综合取值；
+3. 采用偏安全保守指标，遵循最小干预原则。`
+            },
+            {
+                k: ['震动'],
+                a: `好的，正在为您开展古戏台振动监测，请稍候。监测结果如下：
+1. 戏台台面震动速度：0.12cm/s；
+2. 立柱基础震动幅值：稳定正常；
+3. 人群荷载区震动频率：平稳；
+4. 木构架状态：无共振、无异常响应。
+
+本次监测参考标准：
+1. GB/T 50165-2020《古建筑木结构维护与加固技术标准》
+2. WW/T 0082-2017《不可移动文物预防性保护监测技术导则》
+3. GB 50026-2020《工程测量标准》
+
+检测完毕，古戏台震动在安全正常值范围内，结构状态良好，可正常使用。请问还有什么能帮到您？`
+            },
+            {
+                k: ['温湿度'],
+                a: `好的，正在为您开展古戏台温湿度监测，请稍候。监测结果如下：
+1. 戏台室内温度：18℃–22℃；
+2. 环境相对湿度：50%–65%RH；
+3. 木构件表面温湿度：均衡稳定；
+4. 昼夜温湿度变化：无剧烈波动。
+
+本次监测参考标准：
+1. GB/T 50165-2020《古建筑木结构维护与加固技术标准》
+2. WW/T 0082-2017《不可移动文物预防性保护监测技术导则》
+
+检测完毕，古戏台温湿度在安全正常值范围内，符合文物保护要求，状态良好。请问还有什么能帮到您？`
+            }
+        ];
+
+        // ========== 工具函数 ==========
+        function formatForSpeech(text) {
+            return text.replace(/≤/g,'小于等于').replace(/</g,'小于').replace(/>/g,'大于')
+                .replace(/%/g,'百分之').replace(/‰/g,'千分之').replace(/mm/g,'毫米')
+                .replace(/cm\/s/g,'厘米每秒').replace(/℃/g,'摄氏度').replace(/\//g,'每');
+        }
+
+        function speakText(text) {
+            window.speechSynthesis.cancel();
+            isSpeaking = true;
+            const utterance = new SpeechSynthesisUtterance(formatForSpeech(text));
+            utterance.lang = 'zh-CN';
+            utterance.rate = 1.2;
+            const voices = speechSynthesis.getVoices();
+            const preferred = voices.find(v => v.name.includes('晓晓') || v.name.toLowerCase().includes('xiaoxiao'));
+            if (preferred) utterance.voice = preferred;
+            utterance.onend = () => { isSpeaking = false; };
+            speechSynthesis.speak(utterance);
+        }
+
+        function typeWriter(text, element, speed = 30) {
+            if (typingTimer) clearTimeout(typingTimer);
+            element.textContent = '';
+            element.classList.add('typing');
+            let i = 0;
+            function type() {
+                if (i < text.length) {
+                    element.textContent += text.charAt(i);
+                    i++;
+                    typingTimer = setTimeout(type, speed);
+                } else {
+                    element.classList.remove('typing');
+                }
+            }
+            type();
+        }
+
+        function processQuestion(userText) {
+            if (!userText || userText.length < 2) return;
+            const now = Date.now();
+            if (userText === lastProcessedText && window._lastProcessTime && now - window._lastProcessTime < 3000) return;
+            lastProcessedText = userText;
+            window._lastProcessTime = now;
+
+            for (let item of qa) {
+                if (item.k.some(keyword => userText.includes(keyword))) {
+                    // 立即朗读，同时打字机输出
+                    if (!isSpeaking) {
+                        window.speechSynthesis.cancel();
+                        speakText(item.a);
+                    }
+                    typeWriter(item.a, answerDiv, 25);
+                    pauseRecognitionBriefly();
+                    return;
+                }
+            }
+            answerDiv.textContent = '🤔 未找到相关监测项，请尝试：沉降、位移、倾斜、裂缝、含水率、温湿度等关键词。';
+            answerDiv.classList.remove('typing');
+        }
+
+        function pauseRecognitionBriefly() {
+            if (!recognition || !isListening) return;
+            recognition.stop();
+            clearTimeout(silenceTimer);
+            silenceTimer = setTimeout(() => {
+                if (isListening && recognition) {
+                    try { recognition.start(); } catch(e) {}
+                }
+            }, 3500);
+        }
+
+        function updateStatus(state) {
+            statusBadge.textContent = state;
+            statusBadge.className = 'status-badge' + (state.includes('聆听') ? ' active' : '');
+        }
+
+        // ========== 语音识别初始化 ==========
+        function initRecognition() {
+            if (!('webkitSpeechRecognition' in window)) {
+                updateStatus('❌ 浏览器不支持');
+                return;
+            }
+            recognition = new webkitSpeechRecognition();
+            recognition.lang = 'zh-CN';
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            recognition.onresult = (event) => {
+                if (isSpeaking) return;
+                let transcript = '';
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                realTxt.textContent = '🎤 ' + (transcript || '正在聆听...');
+                if (transcript.length > 6) {
+                    processQuestion(transcript);
+                    pauseRecognitionBriefly();
+                }
+            };
+
+            recognition.onstart = () => {
+                isListening = true;
+                updateStatus('✅ 聆听中，可直接提问');
+            };
+
+            recognition.onend = () => {
+                if (isListening) {
+                    try { recognition.start(); } catch(e) {}
+                }
+            };
+
+            recognition.onerror = () => {
+                if (isListening) updateStatus('🎤 重新连接...');
+            };
+        }
+
+        function startListening() {
+            if (!recognition) initRecognition();
+            if (recognition && !isListening) {
+                isListening = true;
+                recognition.start();
+            }
+        }
+
+        function stopListening() {
+            isListening = false;
+            if (recognition) recognition.stop();
+            window.speechSynthesis.cancel();
+            isSpeaking = false;
+            updateStatus('⏹️ 已停止');
+            realTxt.textContent = '🎤 未开始监听...';
+            clearTimeout(silenceTimer);
+            clearTimeout(typingTimer);
+        }
+
+        // ========== 事件绑定 ==========
+        startBtn.onclick = startListening;
+        stopBtn.onclick = stopListening;
+
+        function submitText() {
+            const text = textInput.value.trim();
+            if (!text || isSpeaking) return;
+            processQuestion(text);
+            textInput.value = '';
+        }
+        sendBtn.onclick = submitText;
+        textInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') submitText();
+        });
+
+        // 预热语音引擎（减少首次延迟）
+        window.speechSynthesis.getVoices();
+        const warmUpUtterance = new SpeechSynthesisUtterance('');
+        warmUpUtterance.volume = 0;
+        warmUpUtterance.rate = 1.2;
+        speechSynthesis.speak(warmUpUtterance);
+
+        updateStatus('⏳ 待命');
+
+        // 注册 Service Worker（PWA 离线缓存）
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+    })();
+</script>
+</body>
+</html>
